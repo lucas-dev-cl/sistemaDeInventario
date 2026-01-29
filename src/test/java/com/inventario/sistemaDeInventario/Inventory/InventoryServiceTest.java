@@ -131,7 +131,7 @@ public class InventoryServiceTest {
                 .thenReturn(user);
 
         // Simulamos que el inventario ya existe para ese usuario
-        when(inventoryRepository.existsByUserIdAndName(user.getId(), dto.getName()))
+        when(inventoryRepository.existsByOwnerIdAndName(user.getId(), dto.getName()))
                 .thenReturn(true);
 
         // Act + Assert

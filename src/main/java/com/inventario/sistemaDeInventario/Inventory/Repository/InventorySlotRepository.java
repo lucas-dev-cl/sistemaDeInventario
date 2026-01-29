@@ -11,7 +11,7 @@ import java.util.Optional;
 @Repository
 public interface InventorySlotRepository extends JpaRepository<InventorySlot, Long> {
 
-    Optional<InventorySlot> findByIdAndUserIdAndInventoryId(Long inventorySlotId, Long userId, Long inventoryId);
-    Page<InventorySlot> findByInventoryIdAndUserId(Long inventoryId, Long UserId, Pageable pageable);
+    Optional<InventorySlot> findByIdAndInventoryId(Long inventorySlotId, Long inventoryId);
+    Page<InventorySlot> findByInventoryId(Long inventoryId, Pageable pageable);
 
 }

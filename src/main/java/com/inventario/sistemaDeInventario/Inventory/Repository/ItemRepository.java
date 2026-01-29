@@ -12,6 +12,6 @@ import java.util.Optional;
 public interface ItemRepository extends JpaRepository<Item, Long> {
     Optional<Item> findByName(String name);
     Page<Item> findByUserId(Long userId, Pageable pageable);
-    Page<Item> findByUserIdAndStartsWithName(Long userId, String name, Pageable pageable);
+    Page<Item> findByUserIdAndNameStartsWith(Long userId, String name, Pageable pageable);
     boolean existsByUserIdAndName(Long userId, String name);
 }

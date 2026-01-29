@@ -245,7 +245,7 @@ public class ItemServiceTest {
                 .thenReturn(userId);
 
         // Simulamos la búsqueda filtrada por nombre
-        when(itemRepository.findByUserIdAndStartsWithName(userId, name, pageable))
+        when(itemRepository.findByUserIdAndNameStartsWith(userId, name, pageable))
                 .thenReturn(itemPage);
 
         when(inventoryMapper.mapToItemResponse(item))

@@ -101,14 +101,22 @@ public class ItemStackService {
      * @param inventoryId id del inventario
      * @param stackId id del stack a eliminar
      */
-    public void removeItemFromInventory(UserDetails userDetails, Long inventoryId, Long stackId){
+    public void removeItemFromInventory(UserDetails userDetails, Long inventoryId, Long stackId) {
         // Obtenemos al usuario autenticado
         Long userId = authService.getAuthenticatedUserId(userDetails);
 
-        ItemStack itemStack = itemStackRepository
-                .findByIdAndUserIdAndInventoryId(stackId, userId, inventoryId)
+        // Obtenemos el ItemStack por ID y usuario (valida ownership básico)
+        ItemStack itemStack = itemStackRepository.findByIdAndUserId(stackId, userId)
                 .orElseThrow(() -> new ItemNotFoundException(stackId));
 
+        // Validamos que el slot del stack pertenezca al inventoryId especificado
+        // (Esto asegura que el stack esté en el inventory correcto)
+        Inventory inventory = itemStack.getSlot().getInventory();
+        if (!inventory.getId().equals(inventoryId)) {
+            throw new IllegalArgumentException("El stack no pertenece al inventario especificado");
+        }
+
+        // Eliminamos el stack (el slot quedará vacío automáticamente)
         itemStackRepository.delete(itemStack);
     }
 
@@ -123,7 +131,13 @@ public class ItemStackService {
         // Obtenemos al usuario autenticado
         Long userId = authService.getAuthenticatedUserId(userDetails);
 
-        InventorySlot inventorySlot = inventorySlotRepository.findByIdAndUserIdAndInventoryId(inventorySlotId, userId, inventoryId)
+        // Buscamos el inventario del usuario
+        Inventory inventory = inventoryRepository
+                .findByIdAndOwnerId(inventoryId, userId)
+                .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
+
+        // Buscamos el slot dentro de ese inventario
+        InventorySlot inventorySlot = inventorySlotRepository.findByIdAndInventoryId(inventorySlotId, inventory.getId())
                 .orElseThrow(() -> new InventorySlotNotFoundException(inventorySlotId));
 
         // Verificamos si el slot está vacío
@@ -150,7 +164,7 @@ public class ItemStackService {
                 .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
 
         // Obtenemos los slots con el id del inventario y del usuario autenticado
-        Page<InventorySlot> slots = inventorySlotRepository.findByInventoryIdAndUserId(inventory.getId(), userId, pageable);
+        Page<InventorySlot> slots = inventorySlotRepository.findByInventoryId(inventory.getId(), pageable);
 
         return slots.map(inventoryMapper::mapToInventorySlotResponse);
     }

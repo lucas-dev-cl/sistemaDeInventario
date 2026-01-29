@@ -4,10 +4,12 @@ import com.inventario.sistemaDeInventario.User.Model.RoleEntity;
 import com.inventario.sistemaDeInventario.User.Repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
+@Profile("!test")
 public class RoleLoader implements CommandLineRunner {
 
     private final RoleRepository roleRepository;

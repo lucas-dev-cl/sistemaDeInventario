@@ -90,7 +90,7 @@ public class ItemService {
         Long userId = ((UserDetailsImpl) userDetails).getId();
 
         // Buscamos los ítems del usuario cuyo nombre comienza con el texto dado
-        Page<Item> items = itemRepository.findByUserIdAndStartsWithName(userId, name, pageable);
+        Page<Item> items = itemRepository.findByUserIdAndNameStartsWith(userId, name, pageable);
 
         // Mapeamos la página de entidades a respuestas
         return items.map(inventoryMapper::mapToItemResponse);

@@ -349,19 +349,27 @@ public class ItemStackServiceTest {
         // Usuario autenticado
         UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
 
+        // Creamos un inventario valido
+        Inventory inventory = new Inventory();
+        inventory.setId(2L);
+
+        // Creamos un slot valido para el stack
+        InventorySlot slot = new InventorySlot();
+        slot.setInventory(inventory);
+
         // Stack existente dentro del inventario
         ItemStack itemStack = new ItemStack();
         itemStack.setId(1L);
+        itemStack.setSlot(slot);
 
         // Simulamos la obtención del ID del usuario autenticado
         when(authService.getAuthenticatedUserId(userDetails))
                 .thenReturn(77L);
 
         // Simulamos la búsqueda del stack por usuario e inventario
-        when(itemStackRepository.findByIdAndUserIdAndInventoryId(
+        when(itemStackRepository.findByIdAndUserId(
                 itemStack.getId(),
-                77L,
-                2L
+                77L
         )).thenReturn(Optional.of(itemStack));
 
         // Act
@@ -399,11 +407,10 @@ public class ItemStackServiceTest {
         when(authService.getAuthenticatedUserId(userDetails))
                 .thenReturn(77L);
 
-        // Simulamos que el stack no existe para ese usuario e inventario
-        when(itemStackRepository.findByIdAndUserIdAndInventoryId(
+        // Simulamos que el stack no existe para ese usuario
+        when(itemStackRepository.findByIdAndUserId(
                 itemStack.getId(),
-                77L,
-                2L
+                77L
         )).thenReturn(Optional.empty());
 
         // Act + Assert
@@ -451,10 +458,13 @@ public class ItemStackServiceTest {
         when(authService.getAuthenticatedUserId(userDetails))
                 .thenReturn(77L);
 
+        // Simulamos la obtención del inventario del usuario
+        when(inventoryRepository.findByIdAndOwnerId(inventory.getId(), 77L))
+                .thenReturn(Optional.of(inventory));
+
         // Simulamos la búsqueda del slot por usuario e inventario
-        when(inventorySlotRepository.findByIdAndUserIdAndInventoryId(
+        when(inventorySlotRepository.findByIdAndInventoryId(
                 slot.getId(),
-                77L,
                 inventory.getId()
         )).thenReturn(Optional.of(slot));
 
@@ -501,10 +511,13 @@ public class ItemStackServiceTest {
         when(authService.getAuthenticatedUserId(userDetails))
                 .thenReturn(77L);
 
+        // Simulamos la obtención del usuario
+        when(inventoryRepository.findByIdAndOwnerId(inventory.getId(), 77L))
+                .thenReturn(Optional.of(inventory));
+
         // Simulamos que el slot no existe en el inventario
-        when(inventorySlotRepository.findByIdAndUserIdAndInventoryId(
+        when(inventorySlotRepository.findByIdAndInventoryId(
                 slot.getId(),
-                77L,
                 inventory.getId()
         )).thenReturn(Optional.empty());
 
@@ -550,10 +563,13 @@ public class ItemStackServiceTest {
         when(authService.getAuthenticatedUserId(userDetails))
                 .thenReturn(77L);
 
+        // Simulamos la obtención del usuario
+        when(inventoryRepository.findByIdAndOwnerId(inventory.getId(), 77L))
+                .thenReturn(Optional.of(inventory));
+
         // Simulamos la búsqueda exitosa del slot
-        when(inventorySlotRepository.findByIdAndUserIdAndInventoryId(
+        when(inventorySlotRepository.findByIdAndInventoryId(
                 slot.getId(),
-                77L,
                 inventory.getId()
         )).thenReturn(Optional.of(slot));
 
@@ -620,8 +636,8 @@ public class ItemStackServiceTest {
                 .thenReturn(Optional.of(inventory));
 
         // Simulamos la obtención de los slots del inventario
-        when(inventorySlotRepository.findByInventoryIdAndUserId(
-                inventory.getId(), 77L, pageable))
+        when(inventorySlotRepository.findByInventoryId(
+                inventory.getId(), pageable))
                 .thenReturn(slotsPage);
 
         // Simulamos el mapeo de entidad a response
@@ -642,7 +658,7 @@ public class ItemStackServiceTest {
         // Verificamos que se llamen los métodos esperados
         verify(inventoryRepository).findByIdAndOwnerId(12L, 77L);
         verify(inventorySlotRepository)
-                .findByInventoryIdAndUserId(12L, 77L, pageable);
+                .findByInventoryId(12L, pageable);
         verify(inventoryMapper).mapToInventorySlotResponse(slot);
     }
 
@@ -691,6 +707,6 @@ public class ItemStackServiceTest {
 
         // Verificamos que NO se consulten los slots del inventario
         verify(inventorySlotRepository, never())
-                .findByInventoryIdAndUserId(anyLong(), anyLong(), any(Pageable.class));
+                .findByInventoryId(anyLong(), any(Pageable.class));
     }
 }

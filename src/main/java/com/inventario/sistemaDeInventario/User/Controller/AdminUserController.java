@@ -9,8 +9,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@PreAuthorize("hasRole('ROLE_ADMIN')")
 @RestController
 @RequestMapping("/admin")
 @RequiredArgsConstructor
@@ -25,6 +27,7 @@ public class AdminUserController {
 
     @DeleteMapping("/del/{userId}")
     public ResponseEntity<String> deleteUser(@PathVariable Long userId){
+        service.deleteUser(userId);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Usuario eliminado");
     }
 

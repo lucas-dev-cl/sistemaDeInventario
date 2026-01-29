@@ -1,5 +1,6 @@
 package com.inventario.sistemaDeInventario.User.Service;
 
+import com.inventario.sistemaDeInventario.Exception.RoleNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.UserAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
 import com.inventario.sistemaDeInventario.User.DTO.Request.RequestAdminUserDTO;
@@ -39,7 +40,7 @@ public class UserService {
         // Obtenemos la lista de roles (String) y los pasamos a RoleEntity
         List<RoleEntity> roles = dto.getRole().stream()
                 .map(s -> roleRepository.findByRoleName(s)
-                        .orElseThrow(() -> new UserNotFoundException("rol", "nombre", s)))
+                        .orElseThrow(() -> new RoleNotFoundException(s)))
                 .toList();
 
         UserEntity user = new UserEntity();

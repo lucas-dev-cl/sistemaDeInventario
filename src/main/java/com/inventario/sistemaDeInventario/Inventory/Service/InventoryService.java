@@ -12,7 +12,6 @@ import com.inventario.sistemaDeInventario.Inventory.Model.InventorySlot;
 import com.inventario.sistemaDeInventario.Inventory.Repository.InventoryRepository;
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import lombok.RequiredArgsConstructor;
-import org.aspectj.bridge.Message;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -150,7 +149,7 @@ public class InventoryService {
      * @throws InventoryNameAlreadyExistsException si el nombre ya existe para ese usuario.
      */
     private void existInventoryName(Long userId, String inventoryName){
-        if(inventoryRepository.existsByUserIdAndName(userId, inventoryName)){
+        if(inventoryRepository.existsByOwnerIdAndName(userId, inventoryName)){
             throw new InventoryNameAlreadyExistsException(inventoryName);
         }
     }

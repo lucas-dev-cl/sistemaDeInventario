@@ -8,8 +8,7 @@ import java.util.Optional;
 
 @Repository
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
-    Optional<Inventory> findByName(String inventoryName);
     Optional<Inventory> findByOwnerIdAndName(Long ownerId, String inventoryName);
     Optional<Inventory> findByIdAndOwnerId(Long ownerId, Long inventoryId);
-    boolean existsByUserIdAndName(Long userId, String inventoryName);
+    boolean existsByOwnerIdAndName(Long userId, String inventoryName);
 }
