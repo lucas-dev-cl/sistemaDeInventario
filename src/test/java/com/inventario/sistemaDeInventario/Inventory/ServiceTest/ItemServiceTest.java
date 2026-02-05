@@ -1,8 +1,9 @@
-package com.inventario.sistemaDeInventario.Inventory;
+package com.inventario.sistemaDeInventario.Inventory.ServiceTest;
 
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
 import com.inventario.sistemaDeInventario.Exception.ItemAlreadyExistsException;
+import com.inventario.sistemaDeInventario.Exception.ItemNotFoundException;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Request.ItemDTO;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Response.ItemResponse;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Response.MessageResponse;
@@ -24,6 +25,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,7 +75,7 @@ public class ItemServiceTest {
         Item item = new Item();
         item.setName(dto.getName());
         item.setCategory(dto.getCategory());
-        item.setStackeable(dto.isStackeable());
+        item.setStackeable(dto.getStackeable());
 
         // Simulamos el comportamiento del AuthService devolviendo el usuario autenticado
         when(authService.getAuthenticatedUser(userDetails))
@@ -260,5 +262,46 @@ public class ItemServiceTest {
         assertNotNull(result);
         assertEquals(1, result.getContent().size());
         assertEquals("galleta", result.getContent().get(0).getName());
+    }
+
+    @Test
+    void deleteItemTest(){
+        UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
+
+        Item item = new Item();
+        item.setId(1L);
+        item.setName("item1");
+
+        when(userDetails.getId())
+                .thenReturn(12L);
+
+        when(itemRepository.findByIdAndUserId(item.getId(), 12L))
+                .thenReturn(Optional.of(item));
+
+        service.deleteItem(userDetails, item.getId());
+
+        verify(itemRepository).delete(any(Item.class));
+    }
+
+    @Test
+    void deleteItemTest_ItemNotFoundException(){
+        UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
+
+        Item item = new Item();
+        item.setId(1L);
+        item.setName("item1");
+
+        when(userDetails.getId())
+                .thenReturn(12L);
+
+        when(itemRepository.findByIdAndUserId(item.getId(), 12L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ItemNotFoundException.class,
+                () -> service.deleteItem(userDetails, item.getId())
+        );
+
+        verify(itemRepository, never()).delete(any(Item.class));
     }
 }

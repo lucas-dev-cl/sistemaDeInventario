@@ -7,6 +7,7 @@ import com.inventario.sistemaDeInventario.Auth.DTO.Response.RegisterResponse;
 import com.inventario.sistemaDeInventario.Config.Security.Jwt.JwtService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
 import com.inventario.sistemaDeInventario.Exception.PasswordsDoNotMatchException;
+import com.inventario.sistemaDeInventario.Exception.RoleNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.UserAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
 import com.inventario.sistemaDeInventario.User.Model.RoleEntity;
@@ -47,7 +48,7 @@ public class AuthService {
         }
 
         RoleEntity role = roleRepository.findByRoleName("ROLE_USER")
-                .orElseThrow(() -> new UserNotFoundException("rol", "nombre", "ROLE_USER"));
+                .orElseThrow(() -> new RoleNotFoundException("ROLE_USER"));
 
         // Le asignamos los valores al usuario
         UserEntity user = new UserEntity();

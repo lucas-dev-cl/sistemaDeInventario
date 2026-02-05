@@ -8,6 +8,7 @@ import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
 import com.inventario.sistemaDeInventario.Config.Security.Jwt.JwtService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
 import com.inventario.sistemaDeInventario.Exception.PasswordsDoNotMatchException;
+import com.inventario.sistemaDeInventario.Exception.RoleNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.UserAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
 import com.inventario.sistemaDeInventario.User.Model.RoleEntity;
@@ -56,7 +57,8 @@ public class AuthServiceTest {
     @InjectMocks
     private AuthService service;
 
-    // Happy path: El usuario se regitra correctamente
+    // Happy path: El usuario se registra correctamente cuando el username no existe,
+    // las contraseñas coinciden y el rol ROLE_USER existe.
     @Test
     void registerUser(){
         // Arrange, preparamos los dto y when
@@ -64,16 +66,19 @@ public class AuthServiceTest {
         RoleEntity role = new RoleEntity("ROLE_USER");
         UserEntity user = new UserEntity(dto.getUsername(), dto.getPassword());
 
+        // Stub para simular que el username no existe aún
         when(userRepository.existsByUsername(dto.getUsername()))
                 .thenReturn(false);
 
-        // Cuando roleRepository tenga este parametro, que realice la simulacion
+        // Stub para simular que el rol ROLE_USER existe
         when(roleRepository.findByRoleName("ROLE_USER"))
                 .thenReturn(Optional.of(role));
 
+        // Stub para simular que la contraseña se hashea
         when(passwordEncoder.encode(dto.getPassword()))
                 .thenReturn("hashed");
 
+        // Stub para simular el guardado del usuario en el repositorio
         when(userRepository.save(any(UserEntity.class)))
                 .thenReturn(user);
 
@@ -83,22 +88,27 @@ public class AuthServiceTest {
         // Assert, verificamos el resultado
         assertEquals("El usuario usuario1 ha sido registrado", res.getMessage());
 
+        // Capturamos el usuario que se guardó para verificar los datos
         ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
 
         verify(userRepository).save(captor.capture());
 
         UserEntity userCaptured = captor.getValue();
 
+        // Verificamos que los valores guardados sean correctos
         assertEquals("usuario1", userCaptured.getUsername());
         assertEquals("hashed", userCaptured.getPassword());
     }
 
-    // Error path: el nombre de usuario ya existe
+    // Error path: Lanza UserAlreadyExistsException si el username ya existe
     @Test
     void registerUser_UserAlreadyExistsException(){
         // Arrange
+
+        // DTO de registro
         RegisterRequestDTO dto = new RegisterRequestDTO("usuario1", "us123", "us123");
 
+        // Stub para simular que el username ya existe
         when(userRepository.existsByUsername(dto.getUsername()))
                 .thenReturn(true);
 
@@ -111,12 +121,15 @@ public class AuthServiceTest {
         verify(userRepository, never()).save(any());
     }
 
-    // Error path: las contraseñas del request de register no coinciden
+    // Error path: Lanza PasswordsDoNotMatchException si las contraseñas no coinciden
     @Test
     void registerUser_PasswordsDoNotMatchException(){
         // Arrange
+
+        // DTO con contraseñas diferentes
         RegisterRequestDTO dto = new RegisterRequestDTO("usuario1", "us12345", "us1234");
 
+        // Stub para simular que el username no existe
         when(userRepository.existsByUsername(dto.getUsername()))
                 .thenReturn(false);
 
@@ -130,12 +143,13 @@ public class AuthServiceTest {
         verify(userRepository, never()).save(any());
     }
 
-    // Error path: el role no existe
+    // Error path: Lanza RoleNotFoundException si el rol ROLE_USER no existe en la DB
     @Test
     void registerUser_UserNotFoundException(){
         // Arrage
         RegisterRequestDTO dto = new RegisterRequestDTO("usuario1", "us1234", "us1234");
 
+        // Stub para simular que el username no existe
         when(userRepository.existsByUsername(dto.getUsername()))
                 .thenReturn(false);
 
@@ -143,25 +157,31 @@ public class AuthServiceTest {
         when(roleRepository.findByRoleName("ROLE_USER"))
                 .thenReturn(Optional.empty());
 
+        // Act + Assert: Se espera la excepción y no se debe llamar a save
         assertThrows(
-                UserNotFoundException.class,
+                RoleNotFoundException.class,
                 () ->  service.registerUser(dto)
         );
 
         verify(userRepository, never()).save(any());
     }
 
+    // Happy path: El usuario se autentica correctamente y recibe un JWT y roles
     @Test
     void loginUser(){
         // Arrage
+
+        // DTO de login y mocks necesarios
         LoginRequestDTO dto = new LoginRequestDTO("usuario1", "usuario123");
         Authentication authentication = mock(Authentication.class); // Mock auxiliar
         UserDetails userDetails = mock(UserDetails.class);
 
         // al conseguir authorities retorna grantedAuthority, entonces creo la lista y en el stub la retorno
+        // Se simula la autoridad ROLE_USER
         Collection<? extends GrantedAuthority> authorities =
                 List.of(new SimpleGrantedAuthority("ROLE_USER"));
 
+        // Stubs para simular la autenticación
         when(authenticationManager.authenticate(any()))
                 .thenReturn(authentication);
 
@@ -178,22 +198,28 @@ public class AuthServiceTest {
                 .when(userDetails)
                 .getAuthorities();
 
-        // Act
+        // Act: Ejecutamos el método login
         LoginResponse res = service.loginUser(dto);
 
-        // Assert
+        // Assert: Verificamos que el token, username y roles sean correctos
         assertEquals("usuario1", res.getUsername());
         assertEquals("jwt-token", res.getToken());
         assertTrue(res.getRoles().contains("ROLE_USER"));
     }
 
+    // Error path: Lanza UserNotFoundException si el usuario autenticado no existe en la DB
     @Test
     void getAuthenticatedUserTest_UserNotFoundException(){
+        // Arrage
+
+        // Mockeamos UserDetailsImpl
         UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
 
+        // Stub para simular que no existe en el repositorio
         when(userRepository.findByUsername(userDetails.getUsername()))
                 .thenReturn(Optional.empty());
 
+        // Act + Assert: Se espera la excepción
         assertThrows(
                 UserNotFoundException.class,
                 () -> service.getAuthenticatedUser(userDetails)

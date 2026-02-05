@@ -1,7 +1,8 @@
-package com.inventario.sistemaDeInventario.Inventory;
+package com.inventario.sistemaDeInventario.Inventory.ServiceTest;
 
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
+import com.inventario.sistemaDeInventario.Exception.InventoryLimitExceededException;
 import com.inventario.sistemaDeInventario.Exception.InventoryNameAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.InventoryNotFoundException;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Request.InventoryDTO;
@@ -11,6 +12,7 @@ import com.inventario.sistemaDeInventario.Inventory.Mapper.InventoryMapper;
 import com.inventario.sistemaDeInventario.Inventory.Model.Inventory;
 import com.inventario.sistemaDeInventario.Inventory.Repository.InventoryRepository;
 import com.inventario.sistemaDeInventario.Inventory.Service.InventoryService;
+import com.inventario.sistemaDeInventario.Plan.Model.PlanEntity;
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,9 +66,18 @@ public class InventoryServiceTest {
         // Simulamos el UserDetails recibido desde Spring Security
         UserDetails userDetails = mock(UserDetails.class);
 
+        // Creamos plan del usuario
+        PlanEntity plan = new PlanEntity();
+        plan.setMaxInventories(1);
+
         // Usuario ficticio que será retornado por el AuthService
         UserEntity user = new UserEntity();
         user.setUsername("usuario1");
+        user.setPlan(plan);
+
+        // Simulamos que no haya ningun inventario creado
+        when(inventoryRepository.countByOwnerId(user.getId()))
+                .thenReturn(0);
 
         // Simulamos la obtención del usuario autenticado
         when(authService.getAuthenticatedUser(userDetails))
@@ -122,9 +133,18 @@ public class InventoryServiceTest {
         // Simulamos el UserDetails autenticado
         UserDetails userDetails = mock(UserDetails.class);
 
+        // Creamos plan del usuario
+        PlanEntity plan = new PlanEntity();
+        plan.setMaxInventories(1);
+
         // Usuario ficticio con ID
         UserEntity user = new UserEntity();
-        user.setId(2l);
+        user.setId(2L);
+        user.setPlan(plan);
+
+        // Simulamos que no tiene inventarios creados
+        when(inventoryRepository.countByOwnerId(user.getId()))
+                .thenReturn(0);
 
         // Simulamos la obtención del usuario autenticado
         when(authService.getAuthenticatedUser(userDetails))
@@ -139,6 +159,47 @@ public class InventoryServiceTest {
         // Verificamos que se lance la excepción esperada
         assertThrows(
                 InventoryNameAlreadyExistsException.class,
+                () -> service.createInventory(dto, userDetails)
+        );
+
+        // Confirmamos que no se haya intentado guardar ningún inventario
+        verify(inventoryRepository, never()).save(any(Inventory.class));
+    }
+
+    @Test
+    void createInventory_InventoryLimitExceededException(){
+        // Arrage
+
+
+        // DTO con un nombre de inventario duplicado
+        InventoryDTO dto = new InventoryDTO();
+        dto.setName("inventario1");
+
+        // Simulamos el UserDetails autenticado
+        UserDetails userDetails = mock(UserDetails.class);
+
+        // Creamos plan del usuario
+        PlanEntity plan = new PlanEntity();
+        plan.setMaxInventories(1);
+
+        // Usuario ficticio con ID
+        UserEntity user = new UserEntity();
+        user.setId(2L);
+        user.setPlan(plan);
+
+        // Simulamos que no tiene inventarios creados
+        when(inventoryRepository.countByOwnerId(user.getId()))
+                .thenReturn(1);
+
+        // Simulamos la obtención del usuario autenticado
+        when(authService.getAuthenticatedUser(userDetails))
+                .thenReturn(user);
+
+        // Act + Assert
+
+        // Verificamos que se lance la excepción esperada
+        assertThrows(
+                InventoryLimitExceededException.class,
                 () -> service.createInventory(dto, userDetails)
         );
 
@@ -182,56 +243,19 @@ public class InventoryServiceTest {
                 .thenReturn(12L);
 
         // Simulamos la búsqueda del inventario por usuario y nombre
-        when(inventoryRepository.findByOwnerIdAndName(12L, name))
-                .thenReturn(Optional.of(inventory));
+        when(inventoryRepository.findByOwnerIdAndNameStartingWith(12L, name))
+                .thenReturn(List.of(inventory));
 
         // Simulamos el mapeo del inventario a response
         when(inventoryMapper.mapToInventoryResponse(inventory))
                 .thenReturn(res);
 
         // Act
-        InventoryResponse result = service.getInventoryByName(name, userDetails);
+        List<InventoryResponse> result = service.getInventoryByName(name, userDetails);
 
         // Assert
         assertNotNull(result);
-        assertEquals("inventario1", result.getName());
-    }
-
-    /**
-     * Verifica que se lance InventoryNotFoundException
-     * cuando se intenta obtener un inventario por nombre
-     * que no existe para el usuario autenticado.
-     *
-     * Se comprueba que:
-     * - Se obtenga el ID del usuario autenticado.
-     * - El repositorio no encuentre el inventario.
-     * - Se lance InventoryNotFoundException.
-     * - No se intente mapear ningún inventario.
-     */
-    @Test
-    void getInventoryByName_InventoryNotFoundException(){
-        // Arrage
-
-        // Simulamos el UserDetails autenticado
-        UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
-        String name = "inventario1";
-
-        // Simulamos la obtención del ID del usuario autenticado
-        when(authService.getAuthenticatedUserId(userDetails))
-                .thenReturn(12L);
-
-        // Simulamos que no existe ningún inventario con ese nombre
-        when(inventoryRepository.findByOwnerIdAndName(12L, name))
-                .thenReturn(Optional.empty());
-
-        // Act + Assert
-        assertThrows(
-                InventoryNotFoundException.class,
-                () -> service.getInventoryByName(name, userDetails)
-        );
-
-        // Verificamos que no se intente mapear ningún inventario
-        verify(inventoryMapper, never()).mapToInventoryResponse(any(Inventory.class));
+        assertEquals("inventario1", result.get(0).getName());
     }
 
     /**

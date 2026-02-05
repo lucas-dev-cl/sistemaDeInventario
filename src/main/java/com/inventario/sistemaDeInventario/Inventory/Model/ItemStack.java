@@ -1,15 +1,14 @@
 package com.inventario.sistemaDeInventario.Inventory.Model;
 
-import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(name = "item_stack")
@@ -32,7 +31,6 @@ public class ItemStack {
     @JoinColumn(name = "slot_id")
     private InventorySlot slot;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private UserEntity user;
+    @OneToMany(mappedBy = "itemStack")
+    private List<StockMovement> movements;
 }

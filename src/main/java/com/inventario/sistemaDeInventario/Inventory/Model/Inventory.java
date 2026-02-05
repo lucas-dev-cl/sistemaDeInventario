@@ -2,7 +2,6 @@ package com.inventario.sistemaDeInventario.Inventory.Model;
 
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -15,7 +14,6 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 @Entity
 @Table(
         name = "inventory",
@@ -28,13 +26,16 @@ public class Inventory {
     private Long id;
 
     private String name;
+
     @ManyToOne(
             fetch = FetchType.LAZY
     )
     @JoinColumn(name = "owner_id")
     private UserEntity owner;
+
     private int maxSlots;
-    private LocalDateTime localDateTime = LocalDateTime.now();
+
+    private LocalDateTime created_at = LocalDateTime.now();
 
     @OneToMany(mappedBy = "inventory", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<InventorySlot> slots = new ArrayList<>();

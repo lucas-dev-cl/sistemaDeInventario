@@ -2,9 +2,8 @@ package com.inventario.sistemaDeInventario.User.Model;
 
 import com.inventario.sistemaDeInventario.Inventory.Model.Inventory;
 import com.inventario.sistemaDeInventario.Inventory.Model.Item;
-import com.inventario.sistemaDeInventario.Inventory.Model.ItemStack;
+import com.inventario.sistemaDeInventario.Plan.Model.PlanEntity;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -15,7 +14,6 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 @Entity
 @Table(name = "users")
 public class UserEntity {
@@ -45,8 +43,10 @@ public class UserEntity {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
     private List<Item> items = new ArrayList<>();
 
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
-    private List<ItemStack> itemStacks = new ArrayList<>();
+    // Necesitamos saber que plan tiene este usuario
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_id")
+    private PlanEntity plan;
 
     public UserEntity(String username, String password){
         this.username = username;

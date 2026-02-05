@@ -16,9 +16,9 @@ import java.math.BigDecimal;
 public class ItemDTO {
 
     @NotBlank(message = "El nombre del item es obligatorio")
-    @Size(min = 2, max = 100,  message = "El nombre debe tener entre 3 y 20 caracteres")
+    @Size(min = 3, max = 100, message = "El nombre debe tener entre 3 y 100 caracteres")
     @Pattern(
-            regexp = "^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]",
+            regexp = "^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]+$",
             message = "El nombre del item no debe contener símbolos"
     )
     private String name;
@@ -34,10 +34,11 @@ public class ItemDTO {
     @Digits(integer = 10, fraction = 2, message = "Formato de precio inválido")
     private BigDecimal price;
 
-    private boolean Stackeable;
+    @NotNull(message = "El stackeable es obligatorio")
+    private Boolean stackeable;
 
     @Min(value = 1, message = "El stack máximo debe ser al menos 1")
     @Max(value = 999, message = "El stack máximo es demasiado grande")
-    private int maxStackSize;
+    private Integer maxStackSize;
 
 }

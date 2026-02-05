@@ -2,7 +2,6 @@ package com.inventario.sistemaDeInventario.Inventory.Model;
 
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -14,7 +13,6 @@ import java.util.List;
 // Producto
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(

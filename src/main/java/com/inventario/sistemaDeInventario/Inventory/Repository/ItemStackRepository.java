@@ -8,5 +8,4 @@ import java.util.Optional;
 
 @Repository
 public interface ItemStackRepository extends JpaRepository<ItemStack, Long> {
-    Optional<ItemStack> findByIdAndUserId(Long stackId, Long userId);
 }

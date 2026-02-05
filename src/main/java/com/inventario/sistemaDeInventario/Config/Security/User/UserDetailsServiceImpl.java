@@ -1,6 +1,5 @@
 package com.inventario.sistemaDeInventario.Config.Security.User;
 
-import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import com.inventario.sistemaDeInventario.User.Repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,8 +17,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         UserEntity userEntity = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UserNotFoundException("username", "id", username));
+                .orElseThrow(() -> new UsernameNotFoundException("Credenciales invalidas"));
 
-        return null;
+        return UserDetailsImpl.fromUser(userEntity);
     }
 }

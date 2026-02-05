@@ -28,7 +28,7 @@ public class AdminUserController {
     @DeleteMapping("/del/{userId}")
     public ResponseEntity<String> deleteUser(@PathVariable Long userId){
         service.deleteUser(userId);
-        return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Usuario eliminado");
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/search")

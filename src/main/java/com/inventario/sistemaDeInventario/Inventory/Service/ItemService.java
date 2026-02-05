@@ -3,6 +3,7 @@ package com.inventario.sistemaDeInventario.Inventory.Service;
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
 import com.inventario.sistemaDeInventario.Exception.ItemAlreadyExistsException;
+import com.inventario.sistemaDeInventario.Exception.ItemNotFoundException;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Request.ItemDTO;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Response.ItemResponse;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Response.MessageResponse;
@@ -48,7 +49,7 @@ public class ItemService {
         item.setDescription(dto.getDescription());
         item.setCategory(dto.getCategory());
         item.setPrice(dto.getPrice());
-        item.setStackeable(dto.isStackeable());
+        item.setStackeable(dto.getStackeable());
         item.setMaxStackSize(dto.getMaxStackSize());
         item.setUser(user);
 
@@ -96,11 +97,43 @@ public class ItemService {
         return items.map(inventoryMapper::mapToItemResponse);
     }
 
+    /**
+     * Elimina un ítem perteneciente al usuario autenticado.
+     *
+     * <p>Verifica que el ítem exista y que pertenezca al usuario actual antes
+     * de proceder con su eliminación. En caso de no encontrarse, se lanza
+     * una excepción {@link ItemNotFoundException}.</p>
+     *
+     * @param userDetails Usuario autenticado.
+     * @param itemId      Identificador del ítem a eliminar.
+     * @throws ItemNotFoundException si el ítem no existe o no pertenece al usuario.
+     */
+    public void deleteItem(UserDetails userDetails, Long itemId){
+        // Conseguimos el id
+        Long userId = ((UserDetailsImpl) userDetails).getId();
+
+        // Buscamos el item del usuario
+        Item item = itemRepository.findByIdAndUserId(itemId, userId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+
+        // Eliminamos
+        itemRepository.delete(item);
+    }
 
     // =========================
     // Métodos de negocio privados
     // =========================
 
+    /**
+     * Verifica si ya existe un ítem con el mismo nombre para el usuario dado.
+     *
+     * <p>Si el usuario ya posee un ítem con el nombre especificado,
+     * se lanza una excepción {@link ItemAlreadyExistsException}.</p>
+     *
+     * @param user     Usuario propietario del ítem.
+     * @param itemName Nombre del ítem a verificar.
+     * @throws ItemAlreadyExistsException si el ítem ya existe para el usuario.
+     */
     private void existItem(UserEntity user, String itemName){
         if(itemRepository.existsByUserIdAndName(user.getId(), itemName)){
             throw new ItemAlreadyExistsException(itemName);

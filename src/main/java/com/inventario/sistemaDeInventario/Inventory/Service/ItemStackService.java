@@ -83,7 +83,6 @@ public class ItemStackService {
         // Creamos el itemStack
         ItemStack itemStack = new ItemStack();
         itemStack.setQuantity(dto.getQuantity());
-        itemStack.setUser(user);
         itemStack.setItem(item);
         freeSlot.setItemStack(itemStack);
         itemStack.setSlot(freeSlot);
@@ -105,15 +104,19 @@ public class ItemStackService {
         // Obtenemos al usuario autenticado
         Long userId = authService.getAuthenticatedUserId(userDetails);
 
-        // Obtenemos el ItemStack por ID y usuario (valida ownership básico)
-        ItemStack itemStack = itemStackRepository.findByIdAndUserId(stackId, userId)
-                .orElseThrow(() -> new ItemNotFoundException(stackId));
+        // Obtenemos el ItemStack por ID
+        ItemStack itemStack = itemStackRepository.findById(stackId)
+                .orElseThrow(() -> new StackNotFoundException("id ", stackId));
 
-        // Validamos que el slot del stack pertenezca al inventoryId especificado
-        // (Esto asegura que el stack esté en el inventory correcto)
+        // Validamos que el slot del stack pertenezca al inventario especificado
         Inventory inventory = itemStack.getSlot().getInventory();
         if (!inventory.getId().equals(inventoryId)) {
             throw new IllegalArgumentException("El stack no pertenece al inventario especificado");
+        }
+
+        // Validamos que el inventario pertenezca al usuario autenticado
+        if (!inventory.getOwner().getId().equals(userId)) {
+            throw new AccessDeniedException("No tenés permisos sobre este inventario");
         }
 
         // Eliminamos el stack (el slot quedará vacío automáticamente)

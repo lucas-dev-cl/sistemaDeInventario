@@ -1,4 +1,4 @@
-package com.inventario.sistemaDeInventario.Inventory;
+package com.inventario.sistemaDeInventario.Inventory.ServiceTest;
 
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
 import com.inventario.sistemaDeInventario.Config.Security.User.UserDetailsImpl;
@@ -87,6 +87,7 @@ public class ItemStackServiceTest {
 
         // Ítem existente y stackeable
         Item item = new Item();
+        item.setId(1L);
         item.setMaxStackSize(100);
 
         // Slot disponible dentro del inventario
@@ -95,7 +96,6 @@ public class ItemStackServiceTest {
 
         // Creamos el ItemStack
         ItemStack itemStack = new ItemStack();
-        itemStack.setUser(user);
         itemStack.setItem(item);
         itemStack.setSlot(slot);
 
@@ -137,7 +137,7 @@ public class ItemStackServiceTest {
 
         // Validamos el stack creado
         assertNotNull(stackCaptured);
-        assertEquals(12L, stackCaptured.getUser().getId());
+        assertEquals(1L, stackCaptured.getItem().getId());
         assertEquals(1, stackCaptured.getSlot().getSlotIndex());
     }
 
@@ -349,13 +349,19 @@ public class ItemStackServiceTest {
         // Usuario autenticado
         UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
 
+        UserEntity user = new UserEntity();
+        user.setId(77L);
+
         // Creamos un inventario valido
         Inventory inventory = new Inventory();
         inventory.setId(2L);
+        inventory.setOwner(user);
+        user.setUserInventories(List.of(inventory));
 
         // Creamos un slot valido para el stack
         InventorySlot slot = new InventorySlot();
         slot.setInventory(inventory);
+        inventory.setSlots(List.of(slot));
 
         // Stack existente dentro del inventario
         ItemStack itemStack = new ItemStack();
@@ -367,10 +373,8 @@ public class ItemStackServiceTest {
                 .thenReturn(77L);
 
         // Simulamos la búsqueda del stack por usuario e inventario
-        when(itemStackRepository.findByIdAndUserId(
-                itemStack.getId(),
-                77L
-        )).thenReturn(Optional.of(itemStack));
+        when(itemStackRepository.findById(itemStack.getId()))
+                .thenReturn(Optional.of(itemStack));
 
         // Act
 
@@ -393,7 +397,7 @@ public class ItemStackServiceTest {
      * - No se intente eliminar ningún ItemStack.
      */
     @Test
-    void removeItemFromInventory_ItemNotFoundException(){
+    void removeItemFromInventory_StackNotFoundException(){
         // Arrange
 
         // Usuario autenticado
@@ -408,16 +412,14 @@ public class ItemStackServiceTest {
                 .thenReturn(77L);
 
         // Simulamos que el stack no existe para ese usuario
-        when(itemStackRepository.findByIdAndUserId(
-                itemStack.getId(),
-                77L
-        )).thenReturn(Optional.empty());
+        when(itemStackRepository.findById(itemStack.getId()))
+                .thenReturn(Optional.empty());
 
         // Act + Assert
 
         // Se espera la excepción cuando el stack no es encontrado
         assertThrows(
-                ItemNotFoundException.class,
+                StackNotFoundException.class,
                 () -> service.removeItemFromInventory(userDetails, 2L, itemStack.getId())
         );
 

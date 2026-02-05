@@ -1,6 +1,7 @@
 package com.inventario.sistemaDeInventario.Inventory.Service;
 
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
+import com.inventario.sistemaDeInventario.Exception.InventoryLimitExceededException;
 import com.inventario.sistemaDeInventario.Exception.InventoryNameAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.InventoryNotFoundException;
 import com.inventario.sistemaDeInventario.Inventory.DTO.Request.InventoryDTO;
@@ -36,9 +37,12 @@ public class InventoryService {
      * @param userDetails  Usuario autenticado proveniente de Spring Security.
      * @return MessageResponse con un mensaje de confirmación.
      */
-    public MessageResponse createInventory(InventoryDTO dto, UserDetails userDetails){
+    public MessageResponse createInventory(InventoryDTO dto, UserDetails userDetails) {
         // Obtenemos al usuario autenticado
         UserEntity user = authService.getAuthenticatedUser(userDetails);
+
+        // Validamos
+        validateCanCreateInventory(user);
 
         // Combrobamos si el nombre de inventario ya existe
         existInventoryName(user.getId(), dto.getName());
@@ -65,16 +69,17 @@ public class InventoryService {
      * @param userDetails Usuario autenticado.
      * @return InventoryResponse con los datos del inventario.
      */
-    public InventoryResponse getInventoryByName(String name, UserDetails userDetails){
+    public List<InventoryResponse> getInventoryByName(String name, UserDetails userDetails){
         // Obtenemos al usuario autenticado
         Long userId = authService.getAuthenticatedUserId(userDetails);
 
         // Buscamos el inventario que pertenezca al usuario y tenga ese nombre
-        Inventory inventory = inventoryRepository.findByOwnerIdAndName(userId, name)
-                .orElseThrow(() -> new InventoryNotFoundException(name));
+        List<Inventory> inventories = inventoryRepository.findByOwnerIdAndNameStartingWith(userId, name);
 
         // Mapeamos la entidad a un response
-        return inventoryMapper.mapToInventoryResponse(inventory);
+        return inventories.stream()
+                .map(inventoryMapper::mapToInventoryResponse)
+                .toList();
     }
 
     /**
@@ -107,6 +112,23 @@ public class InventoryService {
                 .toList();
     }
 
+    /**
+     * Actualiza los datos de un inventario perteneciente al usuario autenticado.
+     *
+     * <p>El inventario se busca utilizando su identificador y el ID del usuario,
+     * garantizando que solo el propietario pueda modificarlo.
+     * Si el inventario no existe o no pertenece al usuario, se lanza una excepción.</p>
+     *
+     * <p>Una vez validada la propiedad, se actualizan los campos editables
+     * del inventario y se persisten los cambios.</p>
+     *
+     * @param userDetails detalles del usuario autenticado
+     * @param dto objeto con los nuevos datos del inventario
+     * @param inventoryId identificador del inventario a editar
+     * @return mensaje de confirmación de la actualización
+     * @throws InventoryNotFoundException si el inventario no existe
+     *         o no pertenece al usuario autenticado
+     */
     public MessageResponse editUserInventory(UserDetails userDetails, InventoryDTO dto, Long inventoryId){
         Long userId = authService.getAuthenticatedUserId(userDetails);
 
@@ -151,6 +173,30 @@ public class InventoryService {
     private void existInventoryName(Long userId, String inventoryName){
         if(inventoryRepository.existsByOwnerIdAndName(userId, inventoryName)){
             throw new InventoryNameAlreadyExistsException(inventoryName);
+        }
+    }
+
+    /**
+     * Valida si el usuario puede crear un nuevo inventario según el límite
+     * establecido por su plan de suscripción.
+     *
+     * <p>La validación se realiza antes de la creación del inventario.
+     * Si la cantidad actual de inventarios del usuario es igual o superior
+     * al máximo permitido por su plan, se lanza una excepción.</p>
+     *
+     * @param user usuario autenticado que intenta crear un inventario
+     * @throws InventoryLimitExceededException si el usuario alcanzó o superó
+     *         el límite de inventarios permitido por su plan
+     */
+    private void validateCanCreateInventory(UserEntity user) {
+        int currentInventories = inventoryRepository.countByOwnerId(user.getId());
+
+        int maxInventoriesLimit = user.getPlan().getMaxInventories();
+
+        if(currentInventories >= maxInventoriesLimit){
+            throw new InventoryLimitExceededException(
+                    "Ya alcanzaste el límite de inventarios de tu plan"
+            );
         }
     }
 }

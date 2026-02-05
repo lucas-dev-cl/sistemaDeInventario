@@ -1,7 +1,6 @@
 package com.inventario.sistemaDeInventario.Inventory.Model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -9,7 +8,6 @@ import org.jspecify.annotations.Nullable;
 
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(name = "inventory_slot")
@@ -28,7 +26,7 @@ public class InventorySlot {
 
     private int slotIndex;
 
-    @OneToOne(mappedBy = "slot")
+    @OneToOne(mappedBy = "slot", cascade = CascadeType.ALL)
     @Nullable
     private ItemStack itemStack;
 
