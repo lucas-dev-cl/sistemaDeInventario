@@ -21,6 +21,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * Servicio encargado de la gestión de ItemStacks dentro de los inventarios.
  *
@@ -111,7 +113,7 @@ public class ItemStackService {
         // Validamos que el slot del stack pertenezca al inventario especificado
         Inventory inventory = itemStack.getSlot().getInventory();
         if (!inventory.getId().equals(inventoryId)) {
-            throw new IllegalArgumentException("El stack no pertenece al inventario especificado");
+            throw new StackNotInInventoryException("El stack no pertenece al inventario especificado");
         }
 
         // Validamos que el inventario pertenezca al usuario autenticado
@@ -172,6 +174,26 @@ public class ItemStackService {
         return slots.map(inventoryMapper::mapToInventorySlotResponse);
     }
 
+    /**
+     * Obtiene los itemStack de un inventario del usuario autenticado.
+     *
+     * @param userDetails usuario autenticado
+     * @param inventoryId id del inventario
+     * @return lista de itemStack
+     */
+    public List<ItemStack> getAllItemStacks(UserDetails userDetails, Long inventoryId){
+        // Obtenemos al usuario autenticado
+        Long userId = authService.getAuthenticatedUserId(userDetails);
+
+        // Buscamos inventario correspondiente
+        Inventory inventory = inventoryRepository.findByIdAndOwnerId(inventoryId, userId)
+                .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
+
+        // Obtenemos los itemStack de los slots del inventario
+        return inventory.getSlots().stream()
+                .map(InventorySlot::getItemStack)
+                .toList();
+    }
 
     // =========================
     // Métodos de negocio privados

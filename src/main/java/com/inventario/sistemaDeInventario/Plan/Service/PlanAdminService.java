@@ -1,5 +1,6 @@
 package com.inventario.sistemaDeInventario.Plan.Service;
 
+import com.inventario.sistemaDeInventario.Exception.PlanAlreadyActiveException;
 import com.inventario.sistemaDeInventario.Exception.PlanNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
 import com.inventario.sistemaDeInventario.Plan.DTO.Request.PlanStatusDTO;
@@ -23,7 +24,15 @@ public class PlanAdminService {
     private final UserRepository userRepository;
 
     /**
-     * ADMIN: Actualizar un plan existente
+     * ADMIN: Actualiza un plan existente.
+     *
+     * <p>Busca el plan por su ID y actualiza sus campos de nombre, cantidad máxima
+     * de inventarios y precio. Requiere que el plan exista.</p>
+     *
+     * @param planId ID del plan a actualizar.
+     * @param dto Datos con los valores actualizados del plan.
+     * @return {@link PlanResponse} con los datos del plan actualizado.
+     * @throws PlanNotFoundException si no se encuentra un plan con el ID especificado.
      */
     @Transactional
     public PlanResponse updatePlan(Long planId, UpdatePlanDTO dto) {
@@ -40,7 +49,13 @@ public class PlanAdminService {
     }
 
     /**
-     * ADMIN: Activar/desactivar un plan
+     * ADMIN: Activa o desactiva un plan.
+     *
+     * <p>Permite cambiar el estado activo/inactivo de un plan existente.</p>
+     *
+     * @param planId ID del plan a modificar.
+     * @param dto Contiene el estado deseado (activo o inactivo).
+     * @throws PlanNotFoundException si no se encuentra un plan con el ID especificado.
      */
     @Transactional
     public void togglePlanStatus(Long planId, PlanStatusDTO dto) {
@@ -52,7 +67,11 @@ public class PlanAdminService {
     }
 
     /**
-     * ADMIN: Ver todos los planes (activos e inactivos)
+     * ADMIN: Obtiene todos los planes del sistema.
+     *
+     * <p>Devuelve todos los planes, tanto activos como inactivos, mapeados a DTOs de respuesta.</p>
+     *
+     * @return lista de {@link PlanResponse} con todos los planes del sistema.
      */
     public List<PlanResponse> getAllPlans() {
         return planRepository.findAll()
@@ -62,7 +81,15 @@ public class PlanAdminService {
     }
 
     /**
-     * ADMIN: Asignar plan a un usuario (manualmente)
+     * ADMIN: Asigna manualmente un plan a un usuario.
+     *
+     * <p>Permite establecer un plan específico a un usuario existente.
+     * Requiere que tanto el usuario como el plan existan.</p>
+     *
+     * @param userId ID del usuario al que se asignará el plan.
+     * @param planId ID del plan que se asignará al usuario.
+     * @throws UserNotFoundException si no se encuentra un usuario con el ID especificado.
+     * @throws PlanNotFoundException si no se encuentra un plan con el ID especificado.
      */
     @Transactional
     public void assignPlanToUser(Long userId, Long planId) {
@@ -72,9 +99,26 @@ public class PlanAdminService {
         PlanEntity plan = planRepository.findById(planId)
                 .orElseThrow(() -> new PlanNotFoundException("Plan no encontrado"));
 
+        if(plan.getName().equals(user.getPlan().getName())){
+            throw new PlanAlreadyActiveException("El usuario ya tiene este plan activo");
+        }
+
         user.setPlan(plan);
         userRepository.save(user);
     }
+
+
+
+    /**
+     *  METODOS PRIVADOS
+     */
+
+    /**
+     * Metodo privado para mapear PlanEntity a PlanResponse
+     *
+     * @param plan entidad para mapear
+     * @return retorna response {@link PlanResponse}
+     */
 
     private PlanResponse mapToDTO(PlanEntity plan) {
         int totalUsers = planRepository.countUsersByPlanId(plan.getId());

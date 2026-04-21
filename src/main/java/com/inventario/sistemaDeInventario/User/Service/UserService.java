@@ -1,5 +1,6 @@
 package com.inventario.sistemaDeInventario.User.Service;
 
+import com.inventario.sistemaDeInventario.Exception.PlanNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.RoleNotFoundException;
 import com.inventario.sistemaDeInventario.Exception.UserAlreadyExistsException;
 import com.inventario.sistemaDeInventario.Exception.UserNotFoundException;
@@ -15,6 +16,7 @@ import com.inventario.sistemaDeInventario.User.Model.RoleEntity;
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
 import com.inventario.sistemaDeInventario.User.Repository.RoleRepository;
 import com.inventario.sistemaDeInventario.User.Repository.UserRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,20 +50,21 @@ public class UserService {
      * @throws RoleNotFoundException si alguno de los roles especificados no existe.
      * @throws IllegalStateException si el plan BASIC no se encuentra en el sistema.
      */
+    @Transactional
     public MessageResponse createUser(RequestAdminUserDTO dto){
         // Verificamos si el nombre de usuario ya existe
         if(userRepository.existsByUsername(dto.getUsername())){
             throw new UserAlreadyExistsException(dto.getUsername());
         }
 
-        // Buscamos plan por nombre
-        PlanEntity plan = planRepository.findByName("BASIC").orElseThrow(() -> new IllegalStateException("El plan BASIC no existe"));
-
         // Obtenemos la lista de roles (String) y los pasamos a RoleEntity
         List<RoleEntity> roles = dto.getRole().stream()
                 .map(s -> roleRepository.findByRoleName(s)
                         .orElseThrow(() -> new RoleNotFoundException(s)))
                 .toList();
+
+        // Buscamos plan por nombre
+        PlanEntity plan = planRepository.findByName("BASIC").orElseThrow(() -> new PlanNotFoundException("BASIC"));
 
         UserEntity user = new UserEntity();
         user.setUsername(dto.getUsername());
@@ -101,6 +104,7 @@ public class UserService {
      * @param userId Identificador del usuario a eliminar.
      * @throws UserNotFoundException si el usuario no existe.
      */
+    @Transactional
     public void deleteUser(Long userId){
         // Buscamos al usuario y verificamos que exista
         UserEntity user = userRepository.findById(userId)
@@ -122,6 +126,7 @@ public class UserService {
      *
      * @throws UserNotFoundException si el usuario autenticado no existe.
      */
+    @Transactional
     public UpdateUserResponse updateMyProfile(UpdateUserDTO dto, UserDetails userDetails){
         UserEntity user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() ->  new UserNotFoundException("usuario", "nombre", userDetails.getUsername()));

@@ -49,12 +49,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserAlreadyExistsException.class)
     public ResponseEntity<ApiErrorResponse> userAlreadyExists(UserAlreadyExistsException ex) {
         ApiError apiError = new ApiError(
-                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.CONFLICT.value(), // Request valida pero viola regla de unicidad
                 ex.getMessage(),
                 List.of()
         );
 
-        return ResponseEntity.badRequest().body(new ApiErrorResponse(apiError));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
     }
 
     @ExceptionHandler(PasswordsDoNotMatchException.class)
@@ -140,6 +140,138 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(PlanNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> planNotFound(PlanNotFoundException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.NOT_FOUND.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(InventoryNameAlreadyExistsException.class)
+    public ResponseEntity<ApiErrorResponse> inventoryNameAlreadyExist(InventoryNameAlreadyExistsException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(InventoryLimitExceededException.class)
+    public ResponseEntity<ApiErrorResponse> inventoryLimit(InventoryLimitExceededException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(InventoryNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> inventoryNotFound(InventoryNotFoundException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.NOT_FOUND.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(ItemAlreadyExistsException.class)
+    public ResponseEntity<ApiErrorResponse> itemAlreadyExist(ItemAlreadyExistsException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(ItemNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> itemNotFound(ItemNotFoundException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.NOT_FOUND.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(ItemAlreadyInInventoryException.class)
+    public ResponseEntity<ApiErrorResponse> itemAlreadyInInventory(ItemAlreadyInInventoryException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(InventoryFullException.class)
+    public ResponseEntity<ApiErrorResponse> inventoryFull(InventoryFullException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(StackOverflowException.class)
+    public ResponseEntity<ApiErrorResponse> stackOverflow(StackOverflowException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(StackNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> stackNotFound(StackNotFoundException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.NOT_FOUND.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> accessDenied(AccessDeniedException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.FORBIDDEN.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiErrorResponse(apiError));
+    }
+
+    @ExceptionHandler(StackNotInInventoryException.class)
+    public ResponseEntity<ApiErrorResponse> stackNotInInventory(StackNotInInventoryException ex){
+        ApiError apiError = new ApiError(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                List.of()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(apiError));
     }
 }
 

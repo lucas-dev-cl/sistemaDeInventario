@@ -14,6 +14,9 @@ import com.inventario.sistemaDeInventario.Inventory.Repository.InventoryReposito
 import com.inventario.sistemaDeInventario.Inventory.Service.InventoryService;
 import com.inventario.sistemaDeInventario.Plan.Model.PlanEntity;
 import com.inventario.sistemaDeInventario.User.Model.UserEntity;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -43,168 +46,107 @@ public class InventoryServiceTest {
     @InjectMocks
     private InventoryService service;
 
-    /**
-     * Verifica la creación correcta de un inventario para el usuario autenticado.
-     *
-     * Se valida que:
-     * - El usuario autenticado sea obtenido correctamente.
-     * - El inventario se cree con el nombre y la cantidad de slots indicados.
-     * - El inventario quede asociado al usuario.
-     * - Los slots del inventario se inicialicen correctamente.
-     * - El inventario sea persistido en la base de datos.
-     */
-    @Test
-    void createInventoryTest(){
-        // Arrage
+    @Nested
+    @DisplayName("createInventory()")
+    class CreateInventoryTests {
 
+        private InventoryDTO dto;
+        private UserDetails userDetails;
+        private PlanEntity plan;
+        private UserEntity user;
 
-        // DTO con los datos necesarios para crear el inventario
-        InventoryDTO dto = new InventoryDTO();
-        dto.setName("inventario1");
-        dto.setMaxSlots(20);
+        @BeforeEach
+        void setUp(){
+            // DTO base
+            dto = new InventoryDTO();
+            dto.setName("inventario1");
+            dto.setMaxSlots(20);
 
-        // Simulamos el UserDetails recibido desde Spring Security
-        UserDetails userDetails = mock(UserDetails.class);
+            // Mock de usuario autenticado
+            userDetails = mock(UserDetails.class);
 
-        // Creamos plan del usuario
-        PlanEntity plan = new PlanEntity();
-        plan.setMaxInventories(1);
+            // Plan del usuario
+            plan = new PlanEntity();
+            plan.setMaxInventories(1);
 
-        // Usuario ficticio que será retornado por el AuthService
-        UserEntity user = new UserEntity();
-        user.setUsername("usuario1");
-        user.setPlan(plan);
+            // Usuario
+            user = new UserEntity();
+            user.setId(2L);
+            user.setUsername("usuario1");
+            user.setPlan(plan);
+        }
 
-        // Simulamos que no haya ningun inventario creado
-        when(inventoryRepository.countByOwnerId(user.getId()))
-                .thenReturn(0);
+        @Test
+        @DisplayName("Debe crear un inventario para el usuario autenticado")
+        void shouldCreateInventorySuccessfully() {
+            // Arrange
+            when(inventoryRepository.countByOwnerId(user.getId()))
+                    .thenReturn(0);
 
-        // Simulamos la obtención del usuario autenticado
-        when(authService.getAuthenticatedUser(userDetails))
-                .thenReturn(user);
+            when(authService.getAuthenticatedUser(userDetails))
+                    .thenReturn(user);
 
+            // Act
+            MessageResponse res = service.createInventory(dto, userDetails);
 
-        // Act
+            // Assert
+            assertEquals(
+                    "El inventario para el usuario " + user.getUsername() + " ha sido creado",
+                    res.getMessage()
+            );
 
-        // Ejecutamos el metodo a testear
-        MessageResponse res = service.createInventory(dto, userDetails);
+            ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
+            verify(inventoryRepository).save(captor.capture());
 
-        // Assert
+            Inventory inventoryCaptured = captor.getValue();
 
-        // Verificamos el mensaje de respuesta
-        assertEquals("El inventario para el usuario " + user.getUsername() + " ha sido creado", res.getMessage());
+            assertNotNull(inventoryCaptured.getSlots());
+            assertEquals(user, inventoryCaptured.getOwner());
+            assertEquals("inventario1", inventoryCaptured.getName());
+            assertEquals(20, inventoryCaptured.getMaxSlots());
+            assertFalse(inventoryCaptured.getSlots().isEmpty());
+        }
 
-        // Capturamos el inventario que fue persistido
-        ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
-        verify(inventoryRepository).save(captor.capture());
+        @Test
+        @DisplayName("Debe lanzar InventoryNameAlreadyExistsException si el nombre ya existe")
+        void shouldThrowInventoryNameAlreadyExistsException() {
+            // Arrange
+            when(inventoryRepository.countByOwnerId(user.getId()))
+                    .thenReturn(0);
 
-        Inventory inventoryCaptured = captor.getValue();
+            when(authService.getAuthenticatedUser(userDetails))
+                    .thenReturn(user);
 
-        // Validamos que el inventario tenga slots inicializados
-        assertNotNull(inventoryCaptured.getSlots());
-        assertEquals(user, inventoryCaptured.getOwner());
+            when(inventoryRepository.existsByOwnerIdAndName(user.getId(), dto.getName()))
+                    .thenReturn(true);
 
-        // Validamos que el inventario pertenezca al usuario correcto
-        assertEquals("inventario1", inventoryCaptured.getName());
+            // Act + Assert
+            assertThrows(
+                    InventoryNameAlreadyExistsException.class,
+                    () -> service.createInventory(dto, userDetails)
+            );
 
-        // Validamos los datos del inventario
-        assertEquals(20, inventoryCaptured.getMaxSlots());
-        assertFalse(inventoryCaptured.getSlots().isEmpty());
-    }
+            verify(inventoryRepository, never()).save(any(Inventory.class));
+        }
 
-    /**
-     * Verifica que no se permita crear un inventario con un nombre
-     * que ya existe para el mismo usuario.
-     *
-     * Se comprueba que:
-     * - Se detecte la existencia previa del inventario.
-     * - Se lance InventoryNameAlreadyExistsException.
-     * - No se persista ningún inventario en la base de datos.
-     */
-    @Test
-    void createInventory_InventoryNameAlreadyExistsException(){
-        // Arrage
+        @Test
+        @DisplayName("Debe lanzar InventoryLimitExceededException cuando se supera el límite del plan")
+        void shouldThrowInventoryLimitExceededException() {
+            // Arrange
+            when(inventoryRepository.countByOwnerId(user.getId()))
+                    .thenReturn(1);
 
+            when(authService.getAuthenticatedUser(userDetails))
+                    .thenReturn(user);
 
-        // DTO con un nombre de inventario duplicado
-        InventoryDTO dto = new InventoryDTO();
-        dto.setName("inventario1");
+            // Act + Assert
+            assertThrows(
+                    InventoryLimitExceededException.class,
+                    () -> service.createInventory(dto, userDetails)
+            );
 
-        // Simulamos el UserDetails autenticado
-        UserDetails userDetails = mock(UserDetails.class);
-
-        // Creamos plan del usuario
-        PlanEntity plan = new PlanEntity();
-        plan.setMaxInventories(1);
-
-        // Usuario ficticio con ID
-        UserEntity user = new UserEntity();
-        user.setId(2L);
-        user.setPlan(plan);
-
-        // Simulamos que no tiene inventarios creados
-        when(inventoryRepository.countByOwnerId(user.getId()))
-                .thenReturn(0);
-
-        // Simulamos la obtención del usuario autenticado
-        when(authService.getAuthenticatedUser(userDetails))
-                .thenReturn(user);
-
-        // Simulamos que el inventario ya existe para ese usuario
-        when(inventoryRepository.existsByOwnerIdAndName(user.getId(), dto.getName()))
-                .thenReturn(true);
-
-        // Act + Assert
-
-        // Verificamos que se lance la excepción esperada
-        assertThrows(
-                InventoryNameAlreadyExistsException.class,
-                () -> service.createInventory(dto, userDetails)
-        );
-
-        // Confirmamos que no se haya intentado guardar ningún inventario
-        verify(inventoryRepository, never()).save(any(Inventory.class));
-    }
-
-    @Test
-    void createInventory_InventoryLimitExceededException(){
-        // Arrage
-
-
-        // DTO con un nombre de inventario duplicado
-        InventoryDTO dto = new InventoryDTO();
-        dto.setName("inventario1");
-
-        // Simulamos el UserDetails autenticado
-        UserDetails userDetails = mock(UserDetails.class);
-
-        // Creamos plan del usuario
-        PlanEntity plan = new PlanEntity();
-        plan.setMaxInventories(1);
-
-        // Usuario ficticio con ID
-        UserEntity user = new UserEntity();
-        user.setId(2L);
-        user.setPlan(plan);
-
-        // Simulamos que no tiene inventarios creados
-        when(inventoryRepository.countByOwnerId(user.getId()))
-                .thenReturn(1);
-
-        // Simulamos la obtención del usuario autenticado
-        when(authService.getAuthenticatedUser(userDetails))
-                .thenReturn(user);
-
-        // Act + Assert
-
-        // Verificamos que se lance la excepción esperada
-        assertThrows(
-                InventoryLimitExceededException.class,
-                () -> service.createInventory(dto, userDetails)
-        );
-
-        // Confirmamos que no se haya intentado guardar ningún inventario
-        verify(inventoryRepository, never()).save(any(Inventory.class));
+            verify(inventoryRepository, never()).save(any(Inventory.class));
+        }
     }
 
     /**
@@ -258,58 +200,52 @@ public class InventoryServiceTest {
         assertEquals("inventario1", result.get(0).getName());
     }
 
-    /**
-     * Verifica que se elimine correctamente un inventario
-     * cuando este existe en la base de datos.
-     *
-     * Se comprueba que:
-     * - El inventario se obtenga por ID.
-     * - Se invoque el método delete del repositorio.
-     */
-    @Test
-    void deleteInventoryTest(){
-        // Arrage
+    @Nested
+    @DisplayName("deleteInventory()")
+    class DeleteInventoryTests {
 
-        Long inventoryId = 12L;
+        private Inventory inventory;
 
-        // Inventario existente
-        Inventory inventory = new Inventory();
-        inventory.setName("inventario1");
+        @BeforeEach
+        void setUp(){
+            // Inventario existente
+            inventory = new Inventory();
+            inventory.setName("inventario1");
+        }
 
-        // Simulamos la búsqueda del inventario por ID
-        when(inventoryRepository.findById(inventoryId))
-                .thenReturn(Optional.of(inventory));
+        @Test
+        @DisplayName("Debe eliminar el inventario cuando existe")
+        void shouldDeleteInventorySuccessfully() {
+            // Arrage
+            Long inventoryId = 12L;
 
-        // Act
-        service.deleteInventory(inventoryId);
+            // Simulamos la búsqueda del inventario por ID
+            when(inventoryRepository.findById(inventoryId))
+                    .thenReturn(Optional.of(inventory));
 
-        // Assert
-        verify(inventoryRepository).delete(any(Inventory.class));
-    }
+            // Act
+            service.deleteInventory(inventoryId);
 
-    /**
-     * Verifica que se lance InventoryNotFoundException
-     * cuando se intenta eliminar un inventario que no existe.
-     *
-     * Se comprueba que:
-     * - El repositorio no encuentre el inventario por ID.
-     * - Se lance InventoryNotFoundException.
-     */
-    @Test
-    void deleteInventory_InventoryNotFoundException(){
-        // Arrage
+            // Assert
+            verify(inventoryRepository).delete(any(Inventory.class));
+        }
 
-        Long inventoryId = 12L;
+        @Test
+        @DisplayName("Debe lanzar InventoryNotFoundException cuando el inventario no existe")
+        void shouldThrowInventoryNotFoundException() {
+            // Arrage
+            Long inventoryId = 12L;
 
-        // Simulamos que el inventario no existe
-        when(inventoryRepository.findById(inventoryId))
-                .thenReturn(Optional.empty());
+            // Simulamos que el inventario no existe
+            when(inventoryRepository.findById(inventoryId))
+                    .thenReturn(Optional.empty());
 
-        // Act + Assert
-        assertThrows(
-                InventoryNotFoundException.class,
-                () -> service.deleteInventory(inventoryId)
-        );
+            // Act + Assert
+            assertThrows(
+                    InventoryNotFoundException.class,
+                    () -> service.deleteInventory(inventoryId)
+            );
+        }
     }
 
     /**
@@ -357,97 +293,84 @@ public class InventoryServiceTest {
         assertEquals("inventario1", inventories.get(0).getName());
     }
 
-    /**
-     * Verifica que se edite correctamente un inventario
-     * perteneciente al usuario autenticado.
-     *
-     * Se comprueba que:
-     * - Se obtenga el ID del usuario autenticado.
-     * - Se busque el inventario por ID y ownerId.
-     * - Se actualicen los campos editables del inventario.
-     * - Se persistan los cambios en la base de datos.
-     * - Se retorne un mensaje de confirmación.
-     */
-    @Test
-    void editUserInventoryTest(){
-        // Arrage
+    @Nested
+    @DisplayName("editUserInventory()")
+    class EditUserInventoryTests {
 
-        // Simulamos el UserDetails autenticado
-        UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
+        private InventoryDTO dto;
+        private UserDetails userDetails;
+        private Inventory inventory;
+        private UserEntity user;
 
-        // DTO con los nuevos datos del inventario
-        InventoryDTO dto = new InventoryDTO();
-        dto.setName("inventario1");
-        dto.setMaxSlots(12);
+        @BeforeEach
+        void setUp(){
+            // DTO con los nuevos datos del inventario
+            dto = new InventoryDTO();
+            dto.setName("inventario1");
+            dto.setMaxSlots(12);
 
-        // Inventario existente
-        Inventory inventory = new Inventory();
-        inventory.setName(dto.getName());
-        inventory.setMaxSlots(dto.getMaxSlots());
+            // Simulamos el UserDetails autenticado
+            userDetails = mock(UserDetailsImpl.class);
 
-        // Simulamos la obtención del ID del usuario autenticado
-        when(authService.getAuthenticatedUserId(userDetails))
-                .thenReturn(12L);
+            // Inventario existente
+            inventory = new Inventory();
+            inventory.setId(1L);
+            inventory.setName(dto.getName());
+            inventory.setMaxSlots(dto.getMaxSlots());
+        }
 
-        // Simulamos la búsqueda del inventario por ID y usuario
-        when(inventoryRepository.findByIdAndOwnerId(1L, 12L))
-                .thenReturn(Optional.of(inventory));
+        @Test
+        @DisplayName("Debe editar el inventario del usuario autenticado")
+        void shouldEditUserInventorySuccessfully() {
+            // Arrage
 
-        // Act
-        MessageResponse res = service.editUserInventory(userDetails, dto, 1L);
+            // Simulamos la obtención del ID del usuario autenticado
+            when(authService.getAuthenticatedUserId(userDetails))
+                    .thenReturn(12L);
 
-        // Assert
-        assertEquals("El inventario ha sido actualizado", res.getMessage());
+            // Simulamos la búsqueda del inventario por ID y usuario
+            when(inventoryRepository.findByIdAndOwnerId(inventory.getId(), 12L))
+                    .thenReturn(Optional.of(inventory));
 
-        // Capturamos el inventario guardado para validar sus valores
-        ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
+            // Act
+            MessageResponse res = service.editUserInventory(userDetails, dto, 1L);
 
-        verify(inventoryRepository).save(captor.capture());
+            // Assert
+            assertEquals("El inventario ha sido actualizado", res.getMessage());
 
-        Inventory inventoryCaptured = captor.getValue();
+            // Capturamos el inventario guardado para validar sus valores
+            ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
 
-        assertEquals("inventario1", inventoryCaptured.getName());
-        assertEquals(12, inventoryCaptured.getMaxSlots());
+            verify(inventoryRepository).save(captor.capture());
+
+            Inventory inventoryCaptured = captor.getValue();
+
+            assertEquals("inventario1", inventoryCaptured.getName());
+            assertEquals(12, inventoryCaptured.getMaxSlots());
+        }
+
+        @Test
+        @DisplayName("Debe lanzar InventoryNotFoundException cuando el inventario no existe o no pertenece al usuario")
+        void shouldThrowInventoryNotFoundException() {
+            // Arrage
+
+            // Simulamos la obtención del ID del usuario autenticado
+            when(authService.getAuthenticatedUserId(userDetails))
+                    .thenReturn(12L);
+
+            // Simulamos que el inventario no existe o no pertenece al usuario
+            when(inventoryRepository.findByIdAndOwnerId(1L, 12L))
+                    .thenReturn(Optional.empty());
+
+            // Act + Assert
+            assertThrows(
+                    InventoryNotFoundException.class,
+                    () -> service.editUserInventory(userDetails, dto, 1L)
+            );
+
+            // Verificamos que no se intente persistir ningún inventario
+            verify(inventoryRepository, never()).save(any(Inventory.class));
+        }
     }
-
-    /**
-     * Verifica que se lance InventoryNotFoundException
-     * cuando se intenta editar un inventario
-     * que no existe o no pertenece al usuario autenticado.
-     *
-     * Se comprueba que:
-     * - Se obtenga el ID del usuario autenticado.
-     * - El repositorio no encuentre el inventario por ID y ownerId.
-     * - Se lance InventoryNotFoundException.
-     * - No se intente guardar ningún inventario.
-     */
-    @Test
-    void editUserInventoryTest_InventoryNotFoundException(){
-        // Arrage
-
-        // Simulamos el UserDetails autenticado
-        UserDetailsImpl userDetails = mock(UserDetailsImpl.class);
-
-        // DTO vacío (no se llega a usar por la excepción)
-        InventoryDTO dto = new InventoryDTO();
-
-        // Simulamos la obtención del ID del usuario autenticado
-        when(authService.getAuthenticatedUserId(userDetails))
-                .thenReturn(12L);
-
-        // Simulamos que el inventario no existe o no pertenece al usuario
-        when(inventoryRepository.findByIdAndOwnerId(1L, 12L))
-                .thenReturn(Optional.empty());
-
-        // Act + Assert
-        assertThrows(
-                InventoryNotFoundException.class,
-                () -> service.editUserInventory(userDetails, dto, 1L)
-        );
-
-        // Verificamos que no se intente persistir ningún inventario
-        verify(inventoryRepository, never()).save(any(Inventory.class));
-    }
-
 
 }

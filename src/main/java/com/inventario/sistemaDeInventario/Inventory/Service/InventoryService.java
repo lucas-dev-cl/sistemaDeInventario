@@ -85,12 +85,15 @@ public class InventoryService {
     /**
      * Elimina un inventario por su ID.
      *
+     * @param userDetails usuario autenticado.
      * @param inventoryId ID del inventario a eliminar.
      */
-    public void deleteInventory(Long inventoryId){
-        // Buscamos el inventario por ID
-        Inventory inventory = inventoryRepository.findById(inventoryId)
-                        .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
+    public void deleteInventory(UserDetails userDetails, Long inventoryId){
+        Long userId = authService.getAuthenticatedUserId(userDetails);
+
+        // Buscamos el inventario y el dueño por ID
+        Inventory inventory = inventoryRepository.findByIdAndOwnerId(inventoryId, userId)
+                .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
 
         // Eliminamos el inventario
         inventoryRepository.delete(inventory);
@@ -146,7 +149,6 @@ public class InventoryService {
     // =========================
     // Métodos de negocio privados
     // =========================
-
 
     /**
      * Inicializa los slots del inventario según la cantidad máxima permitida.

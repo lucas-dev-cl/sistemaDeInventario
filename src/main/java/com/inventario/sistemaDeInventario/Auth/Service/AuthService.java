@@ -16,6 +16,8 @@ import com.inventario.sistemaDeInventario.User.Repository.RoleRepository;
 import com.inventario.sistemaDeInventario.User.Repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -35,7 +37,23 @@ public class AuthService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
 
-    // Funcion para registrar usuario
+    /**
+     * Registra un nuevo usuario en el sistema.
+     *
+     * Flujo:
+     * 1. Verifica que el username no exista previamente.
+     * 2. Valida que la contraseña y su confirmación coincidan.
+     * 3. Obtiene el rol por defecto (ROLE_USER).
+     * 4. Encripta la contraseña.
+     * 5. Guarda el usuario en la base de datos.
+     *
+     * @param dto objeto que contiene username, password y confirmPassword
+     * @return RegisterResponse con mensaje de confirmación del registro
+     *
+     * @throws UserAlreadyExistsException si el username ya está registrado
+     * @throws PasswordsDoNotMatchException si las contraseñas no coinciden
+     * @throws RoleNotFoundException si el rol por defecto no existe en la base de datos
+     */
     public RegisterResponse registerUser(RegisterRequestDTO dto){
         // Verificamos si el nombre de usuario ya existe
         if(userRepository.existsByUsername(dto.getUsername())){
@@ -63,6 +81,20 @@ public class AuthService {
         return new RegisterResponse("El usuario " + userSaved.getUsername() + " ha sido registrado");
     }
 
+    /**
+     * Autentica un usuario y genera un token JWT válido.
+     *
+     * Flujo:
+     * 1. Autentica las credenciales utilizando AuthenticationManager.
+     * 2. Obtiene los detalles del usuario autenticado.
+     * 3. Genera un token JWT firmado.
+     * 4. Extrae los roles del usuario.
+     *
+     * @param dto objeto que contiene username y password
+     * @return LoginResponse con el token JWT, username y lista de roles
+     *
+     * @throws BadCredentialsException si las credenciales son incorrectas
+     */
     public LoginResponse loginUser(LoginRequestDTO dto){
         // Autenticamos con authenticationManager, usa el loadByUsername y demas para comparar
         Authentication auth = authenticationManager.authenticate(

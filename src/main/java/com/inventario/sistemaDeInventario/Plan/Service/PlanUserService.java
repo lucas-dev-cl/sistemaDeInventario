@@ -1,6 +1,7 @@
 package com.inventario.sistemaDeInventario.Plan.Service;
 
 import com.inventario.sistemaDeInventario.Auth.Service.AuthService;
+import com.inventario.sistemaDeInventario.Exception.PlanAlreadyActiveException;
 import com.inventario.sistemaDeInventario.Exception.PlanNotFoundException;
 import com.inventario.sistemaDeInventario.Plan.DTO.Response.MyPlanResponse;
 import com.inventario.sistemaDeInventario.Plan.DTO.Response.PlanChangeRequestResponse;
@@ -22,7 +23,9 @@ public class PlanUserService {
     private final AuthService authService;
 
     /**
-     * USUARIO: Ver planes disponibles para suscribirse (solo activos)
+     * Obtiene la lista de planes activos disponibles para que el usuario pueda suscribirse.
+     *
+     * @return lista de planes públicos activos.
      */
     public List<PlanPublicResponse> getAvailablePlans() {
         return planRepository.findByActiveTrue()
@@ -32,7 +35,14 @@ public class PlanUserService {
     }
 
     /**
-     * USUARIO: Ver mi plan actual
+     * Obtiene la información del plan actual del usuario autenticado.
+     *
+     * <p>Si el usuario no posee un plan asignado, se devuelve una respuesta
+     * indicando que no tiene plan activo.</p>
+     *
+     * @param userDetails información del usuario autenticado obtenida desde Spring Security.
+     * @return {@link MyPlanResponse} con los datos del plan actual del usuario,
+     * o una respuesta sin plan si el usuario no posee uno.
      */
     public MyPlanResponse getMyPlan(UserDetails userDetails) {
         UserEntity user = authService.getAuthenticatedUser(userDetails);
@@ -67,6 +77,23 @@ public class PlanUserService {
 //        userRepository.save(user);
 //    }
 
+    /**
+     * Genera una solicitud de cambio de plan para el usuario autenticado.
+     *
+     * <p>El método valida que el plan solicitado exista y esté activo.
+     * Luego verifica que el usuario no tenga ya asignado dicho plan.
+     * No realiza el cambio de plan de forma inmediata, sino que devuelve
+     * la información necesaria para continuar el proceso de forma manual.</p>
+     *
+     * @param userDetails información del usuario autenticado obtenida desde Spring Security.
+     * @param requestedPlanName nombre del plan que el usuario desea solicitar.
+     *
+     * @return {@link PlanChangeRequestResponse} con los datos del plan actual,
+     * el plan solicitado y su precio.
+     *
+     * @throws PlanNotFoundException si el plan solicitado no existe o no está activo.
+     * @throws PlanAlreadyActiveException si el usuario ya tiene asignado el plan solicitado.
+     */
     public PlanChangeRequestResponse requestPlanChange(UserDetails userDetails, String requestedPlanName){
         PlanEntity requestedPlan = planRepository.findByNameAndActiveTrue(requestedPlanName)
                 .orElseThrow(() -> new PlanNotFoundException(requestedPlanName));
@@ -76,7 +103,7 @@ public class PlanUserService {
         PlanEntity currentPlan = user.getPlan();
 
         if(currentPlan != null && currentPlan.getName().equals(requestedPlanName)){
-            throw new IllegalArgumentException("Ya tienes este plan activo");
+            throw new PlanAlreadyActiveException("Ya tienes este plan activo");
         }
 
         return PlanChangeRequestResponse.builder()

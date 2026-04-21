@@ -26,52 +26,60 @@ public class StockMovementService {
     private final StockMovementRepository stockMovementRepository;
 
     /**
-     * Registrar salida de stock (venta, uso, merma, etc.)
+     * Registra un movimiento de stock (entrada o salida) sobre un ItemStack.
+     *
+     * El comportamiento del movimiento depende del {@link MovementType} recibido,
+     * el cual define internamente la dirección del movimiento (IN / OUT) y cómo
+     * impacta sobre la cantidad del ItemStack.
+     *
+     * Flujo:
+     * 1. Busca el ItemStack por ID.
+     * 2. Aplica la lógica del movimiento según el tipo (aumentar o disminuir stock).
+     * 3. Persiste los cambios en el ItemStack.
+     * 4. Registra el movimiento en el historial (StockMovement).
+     *
+     * @param request datos necesarios para registrar el movimiento
+     *                (stackId, quantity, description).
+     * @param type tipo de movimiento a registrar (SALE, PURCHASE, WASTE, ADJUSTMENT, etc.).
+     *
+     * @return {@link StockMovementResponse} con la información del movimiento registrado.
+     *
+     * @throws StackNotFoundException si no existe un ItemStack con el ID proporcionado.
+     * @throws InsufficientStockException si el movimiento es de salida (OUT) y la cantidad
+     *         solicitada supera el stock disponible.
      */
     @Transactional
-    public StockMovementResponse registerOutgoingMovement(StockMovementRequest request, MovementType type) {
+    public StockMovementResponse registerMovement(
+            StockMovementRequest request,
+            MovementType type
+    ) {
+
         ItemStack itemStack = itemStackRepository.findById(request.getStackId())
                 .orElseThrow(() -> new StackNotFoundException("id", request.getStackId()));
 
-        // Validar stock disponible
-        if(itemStack.getQuantity() < request.getQuantity()){
-            throw new InsufficientStockException("Stock insuficiente");
+        Integer quantity = request.getQuantity();
+
+        if (type.getDirection() == MovementDirection.OUT) {
+
+            if (itemStack.getQuantity() < quantity) {
+                throw new InsufficientStockException("Stock insuficiente");
+            }
+
+            itemStack.setQuantity(itemStack.getQuantity() - quantity);
+
+        } else if (type.getDirection() == MovementDirection.IN) {
+
+            itemStack.setQuantity(itemStack.getQuantity() + quantity);
+
         }
 
-        // Descontar
-        itemStack.setQuantity(itemStack.getQuantity() - request.getQuantity());
         itemStackRepository.save(itemStack);
 
-        // Registrar movimiento
         StockMovement movement = StockMovement.builder()
                 .itemStack(itemStack)
-                .quantity(request.getQuantity())
+                .quantity(quantity)
                 .type(type)
-                .direction(MovementDirection.OUT)
-                .description(request.getDescription())
-                .timestamp(LocalDateTime.now())
-                .build();
-
-        StockMovement saved = stockMovementRepository.save(movement);
-
-        return mapToResponse(saved, itemStack);
-    }
-
-    @Transactional
-    public StockMovementResponse registerIncomingMovement(StockMovementRequest request, MovementType type){
-        ItemStack itemStack = itemStackRepository.findById(request.getStackId())
-                .orElseThrow(() -> new StackNotFoundException("id", request.getStackId()));
-
-        // Aumentar
-        itemStack.setQuantity(itemStack.getQuantity() + request.getQuantity());
-        itemStackRepository.save(itemStack);
-
-        // Registrar movimiento
-        StockMovement movement = StockMovement.builder()
-                .itemStack(itemStack)
-                .quantity(request.getQuantity())
-                .type(type)
-                .direction(MovementDirection.IN)
+                .direction(type.getDirection())
                 .description(request.getDescription())
                 .timestamp(LocalDateTime.now())
                 .build();
